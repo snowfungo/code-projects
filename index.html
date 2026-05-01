@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>截图美化工具</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 3px;
+      background: #e5e7eb;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #6366f1;
+      cursor: pointer;
+      border: 2px solid #fff;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #6366f1;
+      cursor: pointer;
+      border: 2px solid #fff;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+    }
+    .checkerboard {
+      background-image: linear-gradient(45deg, #f0f0f0 25%, transparent 25%),
+                        linear-gradient(-45deg, #f0f0f0 25%, transparent 25%),
+                        linear-gradient(45deg, transparent 75%, #f0f0f0 75%),
+                        linear-gradient(-45deg, transparent 75%, #f0f0f0 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+    }
+    #dropZone.dragover {
+      border-color: #6366f1;
+      background: rgba(99, 102, 241, 0.05);
+    }
+    @keyframes pasteFlash {
+      0%   { border-color: #6366f1; background: rgba(99, 102, 241, 0.10); transform: scale(1.01); }
+      100% { border-color: #d1d5db; background: transparent; transform: scale(1); }
+    }
+    .paste-flash {
+      animation: pasteFlash 0.35s ease-out;
+    }
+    input[type="color"] {
+      -webkit-appearance: none;
+      appearance: none;
+      border: none;
+      padding: 0;
+      overflow: hidden;
+    }
+    input[type="color"]::-webkit-color-swatch-wrapper {
+      padding: 0;
+    }
+    input[type="color"]::-webkit-color-swatch {
+      border: none;
+      border-radius: 0.5rem;
+    }
+    input[type="color"]::-moz-color-swatch {
+      border: none;
+      border-radius: 0.5rem;
+    }
+  </style>
+</head>
+<body class="min-h-screen" id="pageBody">
+
+  <!-- Header -->
+  <header class="text-center py-6">
+    <h1 class="text-2xl font-bold text-white flex items-center justify-center gap-2">
+      <span>📸</span>
+      <span>截图美化工具</span>
+    </h1>
+  </header>
+
+  <!-- Main -->
+  <main class="max-w-7xl mx-auto px-4 pb-10">
+    <div class="flex flex-col lg:flex-row gap-6">
+
+      <!-- Left Panel: Settings -->
+      <aside class="w-full lg:w-80 flex-shrink-0">
+        <div class="bg-white rounded-2xl shadow-lg p-6 space-y-6">
+
+          <!-- Section: Style Settings -->
+          <div>
+            <h2 class="text-base font-semibold text-gray-800 mb-4 flex items-center gap-2">
+              <span>🎨</span> 样式设置
+            </h2>
+
+            <!-- Background Type -->
+            <div class="mb-4">
+              <label class="block text-sm font-medium text-gray-600 mb-1.5">背景类型</label>
+              <select id="bgType" class="w-full px-3 py-2 bg-white border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+                <option value="gradient">渐变</option>
+                <option value="solid">纯色</option>
+              </select>
+            </div>
+
+            <!-- Gradient Colors -->
+            <div id="gradientColors" class="mb-4">
+              <label class="block text-sm font-medium text-gray-600 mb-2">渐变颜色</label>
+              <div class="flex items-center gap-3">
+                <input type="color" id="color1" value="#6366f1" class="w-10 h-10 rounded-lg border-0 cursor-pointer p-0 overflow-hidden shadow-sm">
+                <input type="color" id="color2" value="#a855f7" class="w-10 h-10 rounded-lg border-0 cursor-pointer p-0 overflow-hidden shadow-sm">
+              </div>
+            </div>
+
+            <!-- Solid Color (hidden by default) -->
+            <div id="solidColorWrap" class="mb-4 hidden">
+              <label class="block text-sm font-medium text-gray-600 mb-2">背景颜色</label>
+              <input type="color" id="solidColor" value="#6366f1" class="w-10 h-10 rounded-lg border-0 cursor-pointer p-0 overflow-hidden shadow-sm">
+            </div>
+
+            <!-- Gradient Angle -->
+            <div id="angleWrap" class="mb-2">
+              <div class="flex justify-between items-center mb-1.5">
+                <label class="text-sm font-medium text-gray-600">渐变角度</label>
+                <span id="angleVal" class="text-xs text-indigo-600 font-semibold">135°</span>
+              </div>
+              <input type="range" id="angle" min="0" max="360" value="135">
+            </div>
+          </div>
+
+          <hr class="border-gray-100">
+
+          <!-- Section: Border Settings -->
+          <div>
+            <h2 class="text-base font-semibold text-gray-800 mb-4 flex items-center gap-2">
+              <span>📐</span> 边框设置
+            </h2>
+
+            <!-- Padding (Border Width) -->
+            <div class="mb-4">
+              <div class="flex justify-between items-center mb-1.5">
+                <label class="text-sm font-medium text-gray-600">边框宽度</label>
+                <span id="paddingVal" class="text-xs text-indigo-600 font-semibold">60px</span>
+              </div>
+              <input type="range" id="padding" min="0" max="200" value="60">
+            </div>
+
+            <!-- Border Radius -->
+            <div class="mb-2">
+              <div class="flex justify-between items-center mb-1.5">
+                <label class="text-sm font-medium text-gray-600">圆角大小</label>
+                <span id="radiusVal" class="text-xs text-indigo-600 font-semibold">20px</span>
+              </div>
+              <input type="range" id="radius" min="0" max="100" value="20">
+            </div>
+          </div>
+
+          <hr class="border-gray-100">
+
+          <!-- Section: Shadow Settings -->
+          <div>
+            <h2 class="text-base font-semibold text-gray-800 mb-4 flex items-center gap-2">
+              <span>🌑</span> 阴影设置
+            </h2>
+
+            <!-- Shadow Blur -->
+            <div class="mb-4">
+              <div class="flex justify-between items-center mb-1.5">
+                <label class="text-sm font-medium text-gray-600">阴影强度</label>
+                <span id="shadowBlurVal" class="text-xs text-indigo-600 font-semibold">30px</span>
+              </div>
+              <input type="range" id="shadowBlur" min="0" max="100" value="30">
+            </div>
+
+            <!-- Shadow Opacity -->
+            <div class="mb-2">
+              <div class="flex justify-between items-center mb-1.5">
+                <label class="text-sm font-medium text-gray-600">阴影透明度</label>
+                <span id="shadowOpacityVal" class="text-xs text-indigo-600 font-semibold">0.3</span>
+              </div>
+              <input type="range" id="shadowOpacity" min="0" max="100" value="30">
+            </div>
+          </div>
+
+        </div>
+      </aside>
+
+      <!-- Right Panel: Preview -->
+      <section class="flex-1 min-w-0">
+        <div class="bg-white rounded-2xl shadow-lg p-6 h-full flex flex-col">
+
+          <!-- Upload State -->
+          <div id="uploadState" class="flex-1 flex items-center justify-center">
+            <div
+              id="dropZone"
+              class="w-full max-w-md border-2 border-dashed border-gray-300 rounded-2xl p-12 text-center cursor-pointer transition-all hover:border-indigo-400 hover:bg-gray-50"
+            >
+              <div class="w-16 h-16 bg-indigo-50 rounded-full flex items-center justify-center mx-auto mb-4">
+                <svg class="w-8 h-8 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                </svg>
+              </div>
+              <p class="text-gray-700 font-medium mb-1">点击、拖拽或粘贴上传截图</p>
+              <p class="text-gray-400 text-sm">支持 PNG、JPG、JPEG、WEBP</p>
+              <input type="file" id="fileInput" class="hidden" accept="image/png,image/jpeg,image/jpg,image/webp">
+            </div>
+          </div>
+
+          <!-- Preview State (hidden initially) -->
+          <div id="previewState" class="hidden flex-col flex-1">
+            <!-- Preview Area -->
+            <div class="flex-1 flex items-center justify-center min-h-[300px] checkerboard rounded-xl overflow-hidden p-4">
+              <div id="previewContainer" class="transition-all duration-200 max-w-full">
+                <img id="previewImg" class="block max-w-full" alt="preview">
+              </div>
+            </div>
+
+            <!-- Buttons -->
+            <div class="flex gap-3 mt-6">
+              <button
+                id="downloadBtn"
+                class="flex-1 bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 text-white font-medium py-3 px-6 rounded-xl shadow-md transition-all active:scale-[0.98] flex items-center justify-center gap-2"
+              >
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                </svg>
+                下载图片
+              </button>
+              <button
+                id="reuploadBtn"
+                class="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium py-3 px-6 rounded-xl transition-all active:scale-[0.98] flex items-center justify-center gap-2"
+              >
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                </svg>
+                重新上传
+              </button>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- Hidden Canvas for Export -->
+  <canvas id="exportCanvas" class="hidden"></canvas>
+
+  <script>
+    // ─── DOM Refs ───
+    const pageBody     = document.getElementById('pageBody');
+    const fileInput    = document.getElementById('fileInput');
+    const dropZone     = document.getElementById('dropZone');
+    const uploadState  = document.getElementById('uploadState');
+    const previewState = document.getElementById('previewState');
+    const previewContainer = document.getElementById('previewContainer');
+    const previewImg   = document.getElementById('previewImg');
+    const exportCanvas = document.getElementById('exportCanvas');
+    const downloadBtn  = document.getElementById('downloadBtn');
+
+    // Controls
+    const bgType       = document.getElementById('bgType');
+    const gradientColors = document.getElementById('gradientColors');
+    const solidColorWrap = document.getElementById('solidColorWrap');
+    const color1       = document.getElementById('color1');
+    const color2       = document.getElementById('color2');
+    const solidColor   = document.getElementById('solidColor');
+    const angle        = document.getElementById('angle');
+    const angleVal     = document.getElementById('angleVal');
+    const padding      = document.getElementById('padding');
+    const paddingVal   = document.getElementById('paddingVal');
+    const radius       = document.getElementById('radius');
+    const radiusVal    = document.getElementById('radiusVal');
+    const shadowBlur   = document.getElementById('shadowBlur');
+    const shadowBlurVal= document.getElementById('shadowBlurVal');
+    const shadowOpacity= document.getElementById('shadowOpacity');
+    const shadowOpacityVal = document.getElementById('shadowOpacityVal');
+
+    // State
+    let currentImage = null;
+    let naturalWidth = 0;
+    let naturalHeight = 0;
+
+    // ─── Helpers ───
+    function getSettings() {
+      return {
+        bgType: bgType.value,
+        color1: color1.value,
+        color2: color2.value,
+        solidColor: solidColor.value,
+        angle: parseInt(angle.value, 10),
+        padding: parseInt(padding.value, 10),
+        radius: parseInt(radius.value, 10),
+        shadowBlur: parseInt(shadowBlur.value, 10),
+        shadowOpacity: parseInt(shadowOpacity.value, 10) / 100
+      };
+    }
+
+    // ─── Page Background ───
+    function updatePageBackground() {
+      const s = getSettings();
+      if (s.bgType === 'gradient') {
+        pageBody.style.background = `linear-gradient(${s.angle}deg, ${s.color1}, ${s.color2})`;
+      } else {
+        pageBody.style.background = s.solidColor;
+      }
+    }
+
+    // ─── Preview Update ───
+    function updatePreview() {
+      if (!currentImage) return;
+      const s = getSettings();
+
+      previewContainer.style.padding = `${s.padding}px`;
+      previewContainer.style.borderRadius = `${s.radius}px`;
+      previewImg.style.borderRadius = `${s.radius}px`;
+
+      if (s.bgType === 'gradient') {
+        previewContainer.style.background = `linear-gradient(${s.angle}deg, ${s.color1}, ${s.color2})`;
+      } else {
+        previewContainer.style.background = s.solidColor;
+      }
+
+      const shadowColor = `rgba(0,0,0,${s.shadowOpacity})`;
+      previewContainer.style.boxShadow = `0 ${Math.max(4, s.shadowBlur/3)}px ${s.shadowBlur}px ${shadowColor}`;
+
+      // Preview img: cap max display width
+      previewImg.style.maxWidth = '100%';
+      previewImg.style.height = 'auto';
+    }
+
+    // ─── Load Image ───
+    function loadImage(file) {
+      if (!file || !file.type.startsWith('image/')) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          currentImage = img;
+          naturalWidth = img.naturalWidth;
+          naturalHeight = img.naturalHeight;
+          previewImg.src = img.src;
+          uploadState.classList.add('hidden');
+          previewState.classList.remove('hidden');
+          previewState.classList.add('flex');
+          updatePreview();
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // ─── Canvas Export ───
+    function roundRectPath(ctx, x, y, w, h, r) {
+      const radius = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + radius, y);
+      ctx.lineTo(x + w - radius, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+      ctx.lineTo(x + w, y + h - radius);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+      ctx.lineTo(x + radius, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+      ctx.lineTo(x, y + radius);
+      ctx.quadraticCurveTo(x, y, x + radius, y);
+      ctx.closePath();
+    }
+
+    function drawToCanvas() {
+      if (!currentImage) return;
+      const s = getSettings();
+      const p = s.padding;
+      const r = s.radius;
+      const blur = s.shadowBlur;
+      const shadowOffsetY = Math.max(4, blur / 3);
+
+      // Canvas needs extra margin to fit shadow blur on all sides
+      const margin = blur * 3;
+      const bgX = margin;
+      const bgY = margin;
+      const bgW = naturalWidth + p * 2;
+      const bgH = naturalHeight + p * 2;
+      const canvasWidth  = bgW + margin * 2;
+      const canvasHeight = bgH + margin * 2 + shadowOffsetY;
+
+      exportCanvas.width = canvasWidth;
+      exportCanvas.height = canvasHeight;
+      const ctx = exportCanvas.getContext('2d');
+
+      // Clear
+      ctx.clearRect(0, 0, canvasWidth, canvasHeight);
+
+      // 1. Draw shadow first (no clip, so shadow isn't cropped)
+      if (blur > 0 && s.shadowOpacity > 0) {
+        ctx.save();
+        ctx.shadowColor = `rgba(0,0,0,${s.shadowOpacity})`;
+        ctx.shadowBlur = blur;
+        ctx.shadowOffsetX = 0;
+        ctx.shadowOffsetY = shadowOffsetY;
+        roundRectPath(ctx, bgX, bgY, bgW, bgH, r);
+        ctx.fillStyle = 'rgba(0,0,0,0.01)';
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 2. Draw background (the padding area)
+      ctx.save();
+      roundRectPath(ctx, bgX, bgY, bgW, bgH, r);
+      ctx.clip();
+
+      if (s.bgType === 'gradient') {
+        const angleRad = (s.angle - 90) * Math.PI / 180;
+        const cx = bgX + bgW / 2;
+        const cy = bgY + bgH / 2;
+        const diag = Math.sqrt(bgW * bgW + bgH * bgH) / 2;
+        const x0 = cx - diag * Math.cos(angleRad);
+        const y0 = cy - diag * Math.sin(angleRad);
+        const x1 = cx + diag * Math.cos(angleRad);
+        const y1 = cy + diag * Math.sin(angleRad);
+        const grad = ctx.createLinearGradient(x0, y0, x1, y1);
+        grad.addColorStop(0, s.color1);
+        grad.addColorStop(1, s.color2);
+        ctx.fillStyle = grad;
+      } else {
+        ctx.fillStyle = s.solidColor;
+      }
+      ctx.fillRect(bgX, bgY, bgW, bgH);
+      ctx.restore();
+
+      // 3. Draw image clipped to rounded rect
+      const imgX = bgX + p;
+      const imgY = bgY + p;
+
+      ctx.save();
+      roundRectPath(ctx, imgX, imgY, naturalWidth, naturalHeight, r);
+      ctx.clip();
+      ctx.drawImage(currentImage, imgX, imgY, naturalWidth, naturalHeight);
+      ctx.restore();
+
+      // 4. Subtle edge stroke for crispness
+      ctx.save();
+      roundRectPath(ctx, imgX, imgY, naturalWidth, naturalHeight, r);
+      ctx.strokeStyle = 'rgba(0,0,0,0.04)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function downloadImage() {
+      if (!currentImage) return;
+      drawToCanvas();
+      const link = document.createElement('a');
+      link.download = `beautified-${Date.now()}.png`;
+      link.href = exportCanvas.toDataURL('image/png');
+      link.click();
+    }
+
+    // ─── Event Listeners ───
+
+    // File input
+    fileInput.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) {
+        loadImage(e.target.files[0]);
+      }
+    });
+
+    // Drag & drop
+    dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropZone.classList.add('dragover');
+    });
+    dropZone.addEventListener('dragleave', () => {
+      dropZone.classList.remove('dragover');
+    });
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('dragover');
+      const files = e.dataTransfer.files;
+      if (files && files[0]) {
+        loadImage(files[0]);
+      }
+    });
+
+    // Clipboard paste (global)
+    document.addEventListener('paste', (e) => {
+      const items = e.clipboardData && e.clipboardData.items;
+      if (!items) return;
+      for (let i = 0; i < items.length; i++) {
+        if (items[i].type.startsWith('image/')) {
+          const file = items[i].getAsFile();
+          if (file) {
+            loadImage(file);
+            // Visual feedback on drop zone if still visible
+            if (!uploadState.classList.contains('hidden')) {
+              dropZone.classList.remove('paste-flash');
+              void dropZone.offsetWidth; // force reflow
+              dropZone.classList.add('paste-flash');
+              setTimeout(() => dropZone.classList.remove('paste-flash'), 350);
+            }
+          }
+          break;
+        }
+      }
+    });
+
+    // Controls
+    bgType.addEventListener('change', () => {
+      if (bgType.value === 'gradient') {
+        gradientColors.classList.remove('hidden');
+        solidColorWrap.classList.add('hidden');
+        document.getElementById('angleWrap').classList.remove('hidden');
+      } else {
+        gradientColors.classList.add('hidden');
+        solidColorWrap.classList.remove('hidden');
+        document.getElementById('angleWrap').classList.add('hidden');
+      }
+      updatePageBackground();
+      updatePreview();
+    });
+
+    color1.addEventListener('input', () => { updatePageBackground(); updatePreview(); });
+    color2.addEventListener('input', () => { updatePageBackground(); updatePreview(); });
+    solidColor.addEventListener('input', () => { updatePageBackground(); updatePreview(); });
+
+    angle.addEventListener('input', () => {
+      angleVal.textContent = angle.value + '°';
+      updatePageBackground();
+      updatePreview();
+    });
+
+    padding.addEventListener('input', () => {
+      paddingVal.textContent = padding.value + 'px';
+      updatePreview();
+    });
+
+    radius.addEventListener('input', () => {
+      radiusVal.textContent = radius.value + 'px';
+      updatePreview();
+    });
+
+    shadowBlur.addEventListener('input', () => {
+      shadowBlurVal.textContent = shadowBlur.value + 'px';
+      updatePreview();
+    });
+
+    shadowOpacity.addEventListener('input', () => {
+      shadowOpacityVal.textContent = (shadowOpacity.value / 100).toFixed(2);
+      updatePreview();
+    });
+
+    downloadBtn.addEventListener('click', downloadImage);
+
+    // Unified upload trigger (clears value so same file can be re-selected)
+    function triggerUpload() {
+      fileInput.value = '';
+      fileInput.click();
+    }
+    dropZone.addEventListener('click', triggerUpload);
+    document.getElementById('reuploadBtn').addEventListener('click', triggerUpload);
+
+    // Initialize page background
+    updatePageBackground();
+  </script>
+</body>
+</html>
